@@ -5,6 +5,7 @@ namespace App\Admin;
 
 use App\Db;
 use App\Draw\DrawService;
+use App\Names;
 
 /**
  * IMPORTANTE (privacidade): nada aqui pode ler a tabela de resultados do
@@ -114,7 +115,7 @@ final class AdminController
     {
         unset($_SESSION['aid']);
         session_regenerate_id(true);
-        redirect('/');
+        redirect('/admin/login');
     }
 
     // ---------- painel / evento ----------
@@ -124,7 +125,9 @@ final class AdminController
         $event = self::event($admin);
         $stats = Db::one('SELECT COUNT(*) total, SUM(public_key IS NOT NULL) ativos, SUM(viewed_at IS NOT NULL) viram
                           FROM participants WHERE event_id = ?', [$event['id']]);
-        render('admin/dashboard', ['title' => 'Painel', 'admin' => $admin, 'event' => $event, 'stats' => $stats]);
+        $pending = array_column(Db::all('SELECT name FROM participants WHERE event_id = ? AND public_key IS NULL ORDER BY name',
+            [$event['id']]), 'name');
+        render('admin/dashboard', ['title' => 'Painel', 'admin' => $admin, 'event' => $event, 'stats' => $stats, 'pending' => $pending]);
     }
 
     public static function updateEvent(): void
@@ -155,7 +158,7 @@ final class AdminController
         try {
             DrawService::run((int) $admin['event_id']);
             self::audit($admin, 'Sorteio realizado');
-            flash('ok', 'Sorteio realizado! Ninguém (nem você) vê os resultados aqui — cada pessoa consulta o seu pelo próprio link.');
+            flash('ok', 'Sorteio realizado! Ninguém (nem você) vê os resultados aqui — cada pessoa consulta o seu entrando com nome e senha ou pelo link.');
         } catch (\RuntimeException $e) {
             flash('error', $e->getMessage());
         }
@@ -182,14 +185,22 @@ final class AdminController
         $event = self::event($admin);
         $list = Db::all('SELECT id, name, email, token, public_key IS NOT NULL AS ativo, viewed_at, prefers_surprise
                          FROM participants WHERE event_id = ? ORDER BY name', [$event['id']]);
-        render('admin/participants', ['title' => 'Participantes', 'event' => $event, 'list' => $list, 'base' => app_url()]);
+        $base = app_url();
+        $count = array_count_values(array_map(fn($p) => Names::key($p['name']), $list));
+        foreach ($list as &$p) {
+            $p['link'] = $base . '/p/' . $p['token'];
+            $p['message'] = InviteMessage::build($p['name'], (bool) $p['ativo'], $p['link'], $event, $base);
+            $p['duplicate'] = $count[Names::key($p['name'])] > 1;
+        }
+        unset($p);
+        render('admin/participants', ['title' => 'Participantes', 'event' => $event, 'list' => $list]);
     }
 
     public static function addParticipant(): void
     {
         $admin = self::admin();
         $event = self::event($admin);
-        $name = trim($_POST['name'] ?? '');
+        $name = Names::clean((string) ($_POST['name'] ?? ''));
         $email = trim($_POST['email'] ?? '');
         if ($event['drawn_at']) {
             flash('error', 'O sorteio já foi feito. Desfaça-o antes de alterar participantes.');
@@ -197,13 +208,46 @@ final class AdminController
             flash('error', 'Informe o nome do participante.');
         } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             flash('error', 'E-mail inválido.');
+        } elseif (in_array(Names::key($name), array_map([Names::class, 'key'], self::names($event)), true)) {
+            flash('error', 'Já existe alguém com esse nome. Acrescente um sobrenome ou apelido.');
         } else {
-            Db::exec('INSERT INTO participants (event_id, name, email, token) VALUES (?,?,?,?)',
-                [$event['id'], $name, $email ?: null, bin2hex(random_bytes(32))]);
+            self::insertParticipant($event, $name, $email ?: null);
             self::audit($admin, 'Participante adicionado');
             flash('ok', "$name adicionado(a).");
         }
         redirect('/admin/participantes');
+    }
+
+    public static function addBulk(): void
+    {
+        $admin = self::admin();
+        $event = self::event($admin);
+        if ($event['drawn_at']) {
+            flash('error', 'O sorteio já foi feito. Desfaça-o antes de alterar participantes.');
+            redirect('/admin/participantes');
+        }
+        $r = BulkParser::parse((string) ($_POST['list'] ?? ''), self::names($event));
+        Db::transaction(function () use ($event, $r) {
+            foreach ($r['ok'] as [$name, $email]) self::insertParticipant($event, $name, $email);
+        });
+        if ($r['ok']) {
+            self::audit($admin, count($r['ok']) . ' participante(s) adicionado(s) em lote');
+            flash('ok', count($r['ok']) . ' participante(s) adicionado(s).');
+        }
+        if ($r['skipped']) flash('error', 'Linhas ignoradas: ' . implode('; ', $r['skipped']) . '.');
+        if (!$r['ok'] && !$r['skipped']) flash('error', 'Escreva pelo menos um nome.');
+        redirect('/admin/participantes');
+    }
+
+    private static function names(array $event): array
+    {
+        return array_column(Db::all('SELECT name FROM participants WHERE event_id = ?', [$event['id']]), 'name');
+    }
+
+    private static function insertParticipant(array $event, string $name, ?string $email): void
+    {
+        Db::exec('INSERT INTO participants (event_id, name, email, token) VALUES (?,?,?,?)',
+            [$event['id'], $name, $email, bin2hex(random_bytes(32))]);
     }
 
     public static function removeParticipant(string $id): void
@@ -220,7 +264,7 @@ final class AdminController
         redirect('/admin/participantes');
     }
 
-    /** Esqueceu o PIN: novo link, PIN apagado e sorteio desfeito (resultado antigo é irrecuperável). */
+    /** Esqueceu a senha: novo link, senha apagada e sorteio desfeito (resultado antigo é irrecuperável). */
     public static function resetParticipant(string $id): void
     {
         $admin = self::admin();

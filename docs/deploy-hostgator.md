@@ -131,3 +131,41 @@ O guia assume um banco vazio. Os links gerados no ambiente local apontam para o 
 
 - [Compatibilidades da HostGator](https://suporte.hostgator.com.br/hc/pt-br/articles/30811116692115-Quais-s%C3%A3o-as-compatibilidades-da-HostGator)
 - [Como adicionar subdomínios na hospedagem](https://suporte.hostgator.com.br/hc/pt-br/articles/30814940779283-Como-adicionar-subdom%C3%ADnios-na-hospedagem)
+
+## Alternativa: tudo dentro da pasta do subdomínio
+
+Use este método se a raiz do subdomínio ficou na própria pasta dele (sem apontar para `public/`).
+Ele substitui os passos 2, 4 e 6; os demais continuam valendo.
+
+1. No seu computador, gere o pacote: `./deploy/hostgator/montar-zip.sh`
+2. Envie `dist/amigooculto-hostgator.zip` para a pasta do subdomínio e extraia ali.
+3. Edite o `index.php` da raiz com o endereço do site e os dados do banco.
+4. Ative "Mostrar arquivos ocultos" e confira se o `.htaccess` foi extraído.
+5. Selecione o PHP 8.3 no cPanel. Se já existia um `.htaccess` com linhas geradas pelo cPanel
+   (`AddHandler ... ea-php`), mantenha essas linhas no arquivo novo.
+6. Confirme que `https://seudominio/src/Db.php` retorna **403**.
+
+```
+pasta-do-subdominio/
+├── .htaccess
+├── index.php      ← configuração; carrega public/index.php
+├── assets/
+├── public/
+├── src/
+└── views/
+```
+
+Depois de preencher a senha no `index.php` do servidor, não o sobrescreva ao enviar uma nova versão.
+
+## Atualizando um site já publicado
+
+1. Faça **backup do banco** (phpMyAdmin → Exportar) e uma cópia da pasta do site.
+2. No computador, gere os pacotes: `./deploy/hostgator/montar-zip.sh`
+3. Envie `dist/amigooculto-atualizacao.zip` e extraia **sobrescrevendo** os arquivos:
+   - se você usa o `index.php` na raiz do subdomínio: extraia na pasta do subdomínio;
+   - se a raiz do subdomínio é `amigooculto/public`: extraia em `amigooculto/` (a pasta `assets/` solta pode ser apagada).
+4. O pacote não altera o `index.php` da raiz nem o `.htaccess` da raiz do método alternativo.
+   No método com raiz em `public/`, confira se o `public/.htaccess` continua lá (o pacote não o contém).
+5. Não é preciso mudar o banco de dados.
+6. Abra o site e confira a entrada pela página inicial e o `/admin`.
+

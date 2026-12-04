@@ -1,27 +1,33 @@
+<?php
+$isAdminPage = str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/admin');
+$menu = !empty($_SESSION['aid']) && ($isAdminPage || empty($_SESSION['pid'])) ? 'admin' : (!empty($_SESSION['pid']) ? 'participant' : null);
+?>
 <!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($title ?? 'Amigo Oculto') ?> · Amigo Oculto</title>
-  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="<?= e(asset('style.css')) ?>">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/">🎁 Amigo Oculto</a>
+  <a class="brand" href="<?= $menu === 'admin' ? '/admin' : '/' ?>">🎁 Amigo Oculto</a>
+  <?php if ($menu): ?>
   <nav>
-    <?php if (!empty($_SESSION['aid'])): ?>
-      <a href="/admin">Painel</a>
-      <a href="/admin/participantes">Participantes</a>
-      <a href="/admin/restricoes">Restrições</a>
-      <a href="/admin/admins">Admins</a>
+    <?php if ($menu === 'admin'): ?>
+      <?= nav_link('/admin', 'Painel') ?>
+      <?= nav_link('/admin/participantes', 'Participantes') ?>
+      <?= nav_link('/admin/restricoes', 'Restrições') ?>
+      <?= nav_link('/admin/admins', 'Admins') ?>
       <form method="post" action="/admin/sair"><?= csrf_field() ?><button class="link">Sair</button></form>
-    <?php elseif (!empty($_SESSION['pid'])): ?>
-      <a href="/meu/amigo">Meu amigo oculto</a>
-      <a href="/meu/lista">Minha lista</a>
+    <?php else: ?>
+      <?= nav_link('/meu/amigo', 'Meu amigo oculto') ?>
+      <?= nav_link('/meu/lista', 'Minha lista') ?>
       <form method="post" action="/sair"><?= csrf_field() ?><button class="link">Sair</button></form>
     <?php endif; ?>
   </nav>
+  <?php endif; ?>
 </header>
 <main class="wrap">
   <?php foreach ($flashes as [$type, $msg]): ?>
@@ -29,6 +35,6 @@
   <?php endforeach; ?>
   <?= $content ?>
 </main>
-<script src="/assets/app.js" defer></script>
+<script src="<?= e(asset('app.js')) ?>" defer></script>
 </body>
 </html>

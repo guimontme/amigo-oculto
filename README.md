@@ -19,23 +19,24 @@ Para zerar tudo: `docker compose down -v`.
 
 1. **Admin** (até 3 por evento, imposto no código e por trigger no banco) cadastra participantes,
    restrições (ex.: casais) e a faixa de preço.
-2. Cada participante recebe um **link pessoal** (copiar / WhatsApp), abre, cria um **PIN de 6 números**
-   e monta a lista de desejos (links, observações, prioridade, "prefiro surpresa", faixa preferida).
+2. O admin cadastra uma pessoa por vez ou **em lote** e copia a **mensagem de convite** com o link pessoal.
+   No primeiro acesso, pelo link, a pessoa cria uma **senha (8+ caracteres)** e monta a lista de desejos.
+   Depois pode entrar pelo link ou na página inicial com **nome + senha**. O admin entra em `/admin`.
 3. Com todos ativados, o admin faz o **sorteio**. Cada um entra com o PIN e vê só o seu amigo oculto e a lista dele.
 4. O admin vê apenas o status (sorteio feito; quem já consultou). Nunca os pares.
 
 ## Privacidade do sorteio
 
-- Cada participante tem um par de chaves X25519 gerado ao criar o PIN; a chave secreta fica cifrada
-  com uma chave derivada do PIN (Argon2id).
+- Cada participante tem um par de chaves X25519 gerado ao criar a senha; a chave secreta fica cifrada
+  com uma chave derivada da senha (Argon2id).
 - O resultado é guardado como *sealed box* para a chave pública do participante. Ler `draw_results`
-  no banco **não** revela nada sem o PIN. Nenhum código/tela de admin lê essa tabela (há teste para isso).
+  no banco **não** revela nada sem a senha. Nenhum código/tela de admin lê essa tabela (há teste para isso).
 - **Limites honestos:** o servidor conhece os pares em memória durante o sorteio, e quem tem controle
-  total do servidor/código poderia alterá-lo. O PIN de 6 dígitos também seria quebrável por força bruta
+  total do servidor/código poderia alterá-lo. Senhas fracas (ou PINs antigos de 6 dígitos) seriam quebráveis por força bruta
   offline por quem copiasse o banco. O design impede acesso casual e curiosidade de admin, não um atacante
   com acesso à máquina.
-- Esqueceu o PIN? Ninguém recupera. O admin usa "Resetar acesso": novo link, PIN apagado e o sorteio é desfeito (precisa refazer).
-- Tentativas erradas de PIN: bloqueio de 15 min após 5. Login de admin: 5 falhas/15 min por IP.
+- Esqueceu a senha? Ninguém recupera. O admin usa "Resetar acesso": novo link, senha apagada e o sorteio é desfeito (precisa refazer).
+- Tentativas erradas de senha: bloqueio de 15 min após 5; na página inicial, também 20 falhas/15 min por IP. Login de admin: 5 falhas/15 min por IP.
 
 ## Testes
 
@@ -44,7 +45,7 @@ docker compose exec app php tests/run.php
 ```
 
 Cobrem o algoritmo (sem auto-sorteio, restrições, caso impossível), criptografia, limite de 3 admins no banco,
-sorteio completo com resultados abertos pelos PINs e a regra "admin não referencia `draw_results`".
+sorteio completo com resultados abertos pelas senhas e a regra "admin não referencia `draw_results`".
 (Runner próprio, sem Composer/PHPUnit, para o projeto não depender de downloads.)
 
 ## Estrutura

@@ -1,5 +1,5 @@
 <h1>Minha lista de desejos</h1>
-<p>Faixa de preço: <strong><?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></strong></p>
+<p class="chips"><span class="chip">💰 Presente: <?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></span></p>
 
 <form method="post" action="/meu/perfil" class="card stack">
   <?= csrf_field() ?>
@@ -36,3 +36,15 @@
   </div></div>
 <?php endforeach; ?>
 <?php if (!$items): ?><p class="muted">Sua lista está vazia.</p><?php endif; ?>
+
+<details class="card">
+  <summary>🔒 Trocar minha senha</summary>
+  <form method="post" action="/meu/senha" class="stack">
+    <?= csrf_field() ?>
+    <input type="text" value="<?= e($me['name']) ?>" autocomplete="username" readonly hidden>
+    <label>Senha atual (ou PIN antigo) <input name="current" type="password" maxlength="64" required autocomplete="current-password"></label>
+    <label>Nova senha (mínimo de 8 caracteres) <input name="password" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>
+    <label>Repita a nova senha <input name="password2" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>
+    <button class="btn">Trocar senha</button>
+  </form>
+</details>

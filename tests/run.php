@@ -55,6 +55,23 @@ foreach (['src/Participant', 'src/Draw'] as $d) foreach (glob(__DIR__ . "/../$d/
 sort($ref);
 check('só Participant e DrawService tocam draw_results (' . implode(',', $ref) . ')', $ref === ['DrawService.php', 'ParticipantController.php']);
 
+echo "Senha, lote e convite\n";
+$v = fn(string $p) => App\Participant\Password::validate($p, 'João Souza');
+check('recusa curta, repetida, sequência e comum', $v('123456') && $v('aaaaaaaa') && $v('12345678') && $v('87654321') && $v('senha123'));
+check('recusa o próprio nome', $v('joaosouza') !== null && $v('João Souza') !== null && $v('joao2026') !== null);
+check('aceita senha razoável', $v('rena-azul-42') === null && $v('48201957') === null);
+[$pub, $salt, $enc] = Vault::newKeyring('123456');
+$sealed = Vault::seal('7', $pub);
+$sec = Vault::unlock('123456', $salt, $enc);
+[$salt2, $enc2] = Vault::rewrap($sec, 'rena-azul-42');
+check('troca de senha mantém o resultado legível', Vault::unlock('123456', $salt2, $enc2) === null
+    && Vault::open($sealed, Vault::unlock('rena-azul-42', $salt2, $enc2), $pub) === '7');
+$b = App\Admin\BulkParser::parse("Maria\n\n  João   Souza ; j@x.com\nana, errado\nMARIA\njose\nBia\tb@x.com", ['José']);
+check('lote: aceita nome e e-mail', $b['ok'] === [['Maria', null], ['João Souza', 'j@x.com'], ['Bia', 'b@x.com']]);
+check('lote: ignora e-mail inválido e repetidos', count($b['skipped']) === 3);
+$msg = App\Admin\InviteMessage::build('Bia', false, 'https://x/p/abc', ['name' => 'Família', 'year' => 2026, 'price_min' => 50, 'price_max' => 100, 'reveal_date' => '2026-12-24'], 'https://x');
+check('convite traz link, nome e data', str_contains($msg, 'https://x/p/abc') && str_contains($msg, 'Bia') && str_contains($msg, '24/12/2026'));
+
 echo "Banco\n";
 $pdo = Db::pdo();
 $pdo->beginTransaction();
@@ -97,7 +114,7 @@ try {
     Db::exec('UPDATE participants SET public_key=NULL WHERE id=?', [$ids['Eva']]);
     $pend = false;
     try { DrawService::run($eid); } catch (RuntimeException $e) { $pend = str_contains($e->getMessage(), 'Eva'); }
-    check('exige PIN de todos antes do sorteio', $pend);
+    check('exige senha de todos antes do sorteio', $pend);
 } finally {
     $pdo->rollBack();
 }

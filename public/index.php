@@ -4,15 +4,11 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 use App\Admin\AdminController as A;
-use App\Db;
 use App\Participant\ParticipantController as P;
 
 $routes = [
-    ['GET',  '#^/$#', function () {
-        if (!Db::one('SELECT id FROM events LIMIT 1')) redirect('/setup');
-        $ev = Db::one('SELECT * FROM events ORDER BY id LIMIT 1');
-        render('home', ['title' => 'Início', 'event' => $ev]);
-    }],
+    ['GET',  '#^/$#', [P::class, 'home']],
+    ['POST', '#^/entrar$#', [P::class, 'login']],
     ['GET',  '#^/setup$#', [A::class, 'setupForm']],
     ['POST', '#^/setup$#', [A::class, 'setup']],
 
@@ -25,6 +21,7 @@ $routes = [
     ['POST', '#^/admin/desfazer-sorteio$#', [A::class, 'redraw']],
     ['GET',  '#^/admin/participantes$#', [A::class, 'participants']],
     ['POST', '#^/admin/participantes$#', [A::class, 'addParticipant']],
+    ['POST', '#^/admin/participantes/lote$#', [A::class, 'addBulk']],
     ['POST', '#^/admin/participantes/(\d+)/remover$#', [A::class, 'removeParticipant']],
     ['POST', '#^/admin/participantes/(\d+)/resetar$#', [A::class, 'resetParticipant']],
     ['GET',  '#^/admin/restricoes$#', [A::class, 'exclusions']],
@@ -38,6 +35,7 @@ $routes = [
     ['POST', '#^/p/([0-9a-f]{64})$#', [P::class, 'access']],
     ['POST', '#^/sair$#', [P::class, 'logout']],
     ['GET',  '#^/meu/amigo$#', [P::class, 'friend']],
+    ['POST', '#^/meu/senha$#', [P::class, 'changePassword']],
     ['GET',  '#^/meu/lista$#', [P::class, 'list']],
     ['POST', '#^/meu/perfil$#', [P::class, 'profile']],
     ['POST', '#^/meu/lista$#', [P::class, 'addItem']],

@@ -1,9 +1,19 @@
-<h1><?= e($event['name']) ?> <?= (int) $event['year'] ?></h1>
-<div class="card">
-  <p>Faixa de preço do presente: <strong><?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></strong></p>
-  <?php if ($event['reveal_date']): ?>
-    <p>Dia da revelação: <strong><?= e(date('d/m/Y', strtotime($event['reveal_date']))) ?></strong></p>
-  <?php endif; ?>
-  <p>Participante? Use o <strong>link pessoal</strong> que o administrador enviou para você.</p>
-  <p><a class="btn" href="/admin/login">Sou administrador</a></p>
-</div>
+<section class="hero">
+  <p class="hero-icon" aria-hidden="true">🎄🎁🎄</p>
+  <h1><?= e($event['name']) ?> <?= str_contains($event['name'], (string) $event['year']) ? '' : (int) $event['year'] ?></h1>
+  <p class="chips">
+    <span class="chip">💰 <?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></span>
+    <?php if ($event['reveal_date']): ?>
+      <span class="chip">📅 Revelação em <?= e(date('d/m/Y', strtotime($event['reveal_date']))) ?></span>
+    <?php endif; ?>
+  </p>
+</section>
+
+<form method="post" action="/entrar" class="card stack narrow">
+  <?= csrf_field() ?>
+  <h2>Entrar</h2>
+  <label>Seu nome <input name="name" required maxlength="120" autocomplete="username" placeholder="Como está no convite"></label>
+  <label>Senha <input name="password" type="password" required maxlength="64" autocomplete="current-password"></label>
+  <button class="btn block">Ver meu amigo oculto</button>
+  <p class="muted small-text"><strong>Primeiro acesso?</strong> Abra o link pessoal que você recebeu e crie a sua senha.</p>
+</form>

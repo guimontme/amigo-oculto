@@ -68,3 +68,17 @@ function app_url(): string
 {
     return rtrim((string) (getenv('APP_URL') ?: ''), '/');
 }
+
+/** URL de um arquivo estático com a data de modificação, para o navegador não usar cache antigo. */
+function asset(string $file): string
+{
+    return '/assets/' . $file . '?v=' . (int) @filemtime(__DIR__ . '/../public/assets/' . $file);
+}
+
+/** Link do menu, destacando a página atual. */
+function nav_link(string $href, string $label): string
+{
+    $path = rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
+    $current = $path === $href || ($href !== '/admin' && str_starts_with($path, $href . '/'));
+    return '<a href="' . e($href) . '"' . ($current ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
+}

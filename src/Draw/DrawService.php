@@ -22,7 +22,7 @@ final class DrawService
             if (count($people) < 3) throw new \RuntimeException('Cadastre pelo menos 3 participantes.');
             $pending = array_filter($people, fn($p) => $p['public_key'] === null);
             if ($pending) {
-                throw new \RuntimeException('Todos precisam abrir o link e criar o PIN antes do sorteio. Faltam: '
+                throw new \RuntimeException('Todos precisam abrir o link e criar a senha antes do sorteio. Faltam: '
                     . implode(', ', array_column($pending, 'name')) . '.');
             }
 

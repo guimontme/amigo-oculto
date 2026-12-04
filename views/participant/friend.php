@@ -1,14 +1,17 @@
 <h1>Meu amigo oculto</h1>
-<p>Faixa de preço: <strong><?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></strong>
-<?php if ($event['reveal_date']): ?> · Revelação: <strong><?= e(date('d/m/Y', strtotime($event['reveal_date']))) ?></strong><?php endif; ?></p>
+<p class="chips">
+  <span class="chip">💰 <?= money($event['price_min']) ?> a <?= money($event['price_max']) ?></span>
+  <?php if ($event['reveal_date']): ?><span class="chip">📅 Revelação em <?= e(date('d/m/Y', strtotime($event['reveal_date']))) ?></span><?php endif; ?>
+</p>
 
 <?php if (!$event['drawn_at']): ?>
   <div class="card"><p>O sorteio ainda não foi realizado. Enquanto isso, <a href="/meu/lista">monte a sua lista de desejos</a>.</p></div>
 <?php elseif ($needsRelogin): ?>
-  <div class="card"><p>O sorteio foi feito depois que você entrou. Saia e entre de novo com o seu PIN para ver o resultado.</p>
+  <div class="card"><p>O sorteio foi feito depois que você entrou. Saia e entre de novo com a sua senha para ver o resultado.</p>
     <form method="post" action="/sair"><?= csrf_field() ?><button class="btn">Sair e entrar de novo</button></form></div>
 <?php else: ?>
   <div class="card reveal">
+    <p class="hero-icon" aria-hidden="true">🎁</p>
     <p>Você tirou:</p>
     <p class="big"><?= e($friend['name']) ?></p>
     <p class="muted">Psiu! É segredo. 🤫</p>

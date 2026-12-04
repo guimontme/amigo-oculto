@@ -7,16 +7,16 @@ namespace App\Draw;
  * Criptografia do sorteio.
  *
  * Cada participante tem um par de chaves X25519. A chave secreta é guardada
- * cifrada com uma chave derivada (Argon2id) do PIN dele. O resultado do
- * sorteio é cifrado com a chave pública (sealed box): só quem sabe o PIN
- * consegue abrir. Admins não têm acesso ao PIN.
+ * cifrada com uma chave derivada (Argon2id) da senha dele. O resultado do
+ * sorteio é cifrado com a chave pública (sealed box): só quem sabe a senha
+ * consegue abrir. Admins não têm acesso à senha.
  */
 final class Vault
 {
-    private static function derive(string $pin, string $salt): string
+    private static function derive(string $password, string $salt): string
     {
         return sodium_crypto_pwhash(
-            SODIUM_CRYPTO_SECRETBOX_KEYBYTES, $pin, $salt,
+            SODIUM_CRYPTO_SECRETBOX_KEYBYTES, $password, $salt,
             SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE,
             SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE,
             SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13
@@ -24,24 +24,36 @@ final class Vault
     }
 
     /** @return array{0:string,1:string,2:string} [publicKey, salt, encryptedSecret] */
-    public static function newKeyring(string $pin): array
+    public static function newKeyring(string $password): array
     {
         $kp = sodium_crypto_box_keypair();
         $pub = sodium_crypto_box_publickey($kp);
         $sec = sodium_crypto_box_secretkey($kp);
-        $salt = random_bytes(SODIUM_CRYPTO_PWHASH_SALTBYTES);
-        $key = self::derive($pin, $salt);
-        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        $enc = $nonce . sodium_crypto_secretbox($sec, $nonce, $key);
+        [$salt, $enc] = self::rewrap($sec, $password);
         sodium_memzero($sec);
-        sodium_memzero($key);
         return [$pub, $salt, $enc];
     }
 
-    /** Devolve a chave secreta, ou null se o PIN estiver errado. */
-    public static function unlock(string $pin, string $salt, string $enc): ?string
+    /**
+     * Cifra a chave secreta com uma senha (salt novo). O par de chaves não muda,
+     * então um sorteio já feito continua legível após a troca de senha.
+     *
+     * @return array{0:string,1:string} [salt, encryptedSecret]
+     */
+    public static function rewrap(string $secretKey, string $password): array
     {
-        $key = self::derive($pin, $salt);
+        $salt = random_bytes(SODIUM_CRYPTO_PWHASH_SALTBYTES);
+        $key = self::derive($password, $salt);
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        $enc = $nonce . sodium_crypto_secretbox($secretKey, $nonce, $key);
+        sodium_memzero($key);
+        return [$salt, $enc];
+    }
+
+    /** Devolve a chave secreta, ou null se a senha estiver errada. */
+    public static function unlock(string $password, string $salt, string $enc): ?string
+    {
+        $key = self::derive($password, $salt);
         $n = SODIUM_CRYPTO_SECRETBOX_NONCEBYTES;
         $sec = sodium_crypto_secretbox_open(substr($enc, $n), substr($enc, 0, $n), $key);
         sodium_memzero($key);

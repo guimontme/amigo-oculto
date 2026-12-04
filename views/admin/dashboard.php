@@ -1,25 +1,46 @@
+<?php
+$total = (int) $stats['total'];
+$active = (int) $stats['ativos'];
+$seen = (int) $stats['viram'];
+$drawn = (bool) $event['drawn_at'];
+?>
 <h1>Painel</h1>
-<p class="muted">Olá, <?= e($admin['name']) ?>. Administradores <strong>não veem</strong> quem tirou quem.</p>
+<p class="muted center">Olá, <?= e($admin['name']) ?>. Administradores <strong>não veem</strong> quem tirou quem.</p>
+
+<div class="stats">
+  <div class="stat"><strong><?= $total ?></strong><span>participantes</span></div>
+  <div class="stat"><strong><?= $active ?></strong><span>com senha criada</span></div>
+  <div class="stat"><strong><?= $drawn ? $seen : '—' ?></strong><span>viram o sorteado</span></div>
+</div>
+
+<ol class="steps">
+  <li class="<?= $total >= 3 ? 'done' : '' ?>"><a href="/admin/participantes">Cadastrar pessoas</a></li>
+  <li class="<?= $total >= 3 && $active === $total ? 'done' : '' ?>"><a href="/admin/participantes">Enviar convites</a></li>
+  <li class="<?= $drawn ? 'done' : '' ?>">Sortear</li>
+</ol>
 
 <div class="card">
   <h2>Sorteio</h2>
-  <p>Participantes: <strong><?= (int) $stats['total'] ?></strong> ·
-     com PIN criado: <strong><?= (int) $stats['ativos'] ?></strong></p>
-  <?php if ($event['drawn_at']): ?>
-    <p>✅ Sorteio realizado em <strong><?= e(date('d/m/Y H:i', strtotime($event['drawn_at']))) ?></strong>.
-       Já consultaram o resultado: <strong><?= (int) $stats['viram'] ?></strong> de <?= (int) $stats['total'] ?>.</p>
-    <form method="post" action="/admin/desfazer-sorteio" class="stack">
-      <?= csrf_field() ?>
-      <label class="check"><input type="checkbox" name="confirm" value="1"> Entendo que isto apaga o sorteio atual e todos precisarão consultar de novo.</label>
-      <button class="btn danger">Desfazer sorteio</button>
-    </form>
+  <?php if ($drawn): ?>
+    <p>✅ Sorteio realizado em <strong><?= e(date('d/m/Y H:i', strtotime($event['drawn_at']))) ?></strong>.</p>
+    <label>Já consultaram: <?= $seen ?> de <?= $total ?> <progress value="<?= $seen ?>" max="<?= max(1, $total) ?>"></progress></label>
+    <details>
+      <summary>Desfazer sorteio</summary>
+      <form method="post" action="/admin/desfazer-sorteio" class="stack">
+        <?= csrf_field() ?>
+        <label class="check"><input type="checkbox" name="confirm" value="1"> Entendo que isto apaga o sorteio atual e todos precisarão consultar de novo.</label>
+        <button class="btn danger">Desfazer sorteio</button>
+      </form>
+    </details>
   <?php else: ?>
+    <label>Senhas criadas: <?= $active ?> de <?= $total ?> <progress value="<?= $active ?>" max="<?= max(1, $total) ?>"></progress></label>
+    <?php if ($pending): ?><p class="muted small-text">Falta: <?= e(implode(', ', $pending)) ?>.</p><?php endif; ?>
     <form method="post" action="/admin/sorteio" class="stack">
       <?= csrf_field() ?>
       <label class="check"><input type="checkbox" name="confirm" value="1"> Confirmo que os participantes e as restrições estão corretos.</label>
-      <button class="btn">Realizar sorteio</button>
+      <button class="btn block">🎲 Realizar sorteio</button>
     </form>
-    <p class="muted">Requisitos: 3+ participantes e todos com PIN criado (cada um abre o seu link uma vez).</p>
+    <p class="muted small-text">Requisitos: 3 ou mais participantes, todos com senha criada.</p>
   <?php endif; ?>
 </div>
 
