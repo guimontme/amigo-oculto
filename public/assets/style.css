@@ -1,0 +1,53 @@
+:root{--bg:#fbf6ec;--fg:#24302a;--muted:#5f6b62;--card:#fffdf8;--line:#e8dcc0;--accent:#b3202a;--accent-fg:#fff;--ok:#1f7a45;--warn:#9a6200;--info:#1b5e8c;--pine:#14533a;--gold:#d9a93a;--snow:rgba(20,83,58,.09)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1f18;--fg:#f3eee2;--muted:#a9b8ad;--card:#172c22;--line:#2e4a3b;--accent:#ff6b6b;--accent-fg:#2a0508;--ok:#6fd695;--warn:#ffc65c;--info:#7cc4f5;--pine:#0b3d2a;--gold:#e8bd55;--snow:rgba(255,255,255,.09)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;padding:.75rem 1rem;border-bottom:1px solid var(--line);background:var(--card)}
+.brand{font-weight:700;text-decoration:none;color:var(--fg)}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:center}
+nav a,.link{color:var(--fg);background:none;border:0;font:inherit;cursor:pointer;padding:0;text-decoration:none}
+nav a:hover,.link:hover{text-decoration:underline}
+.wrap{max-width:720px;margin:0 auto;padding:1rem}
+h1{font-size:1.6rem;margin:.5rem 0 1rem}h2{font-size:1.15rem;margin:.25rem 0 .75rem}
+a{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin:0 0 1rem}
+.stack>*{margin:0 0 .75rem}.stack>*:last-child{margin-bottom:0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem}
+.between{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+label{display:block;font-size:.9rem;color:var(--muted)}
+label.check{display:flex;gap:.5rem;align-items:center;color:var(--fg)}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:.25rem;padding:.6rem;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-fg);border:0;border-radius:8px;padding:.6rem 1rem;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.small{padding:.35rem .7rem;font-size:.85rem}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.muted{color:var(--muted)}
+.flash{padding:.75rem 1rem;border-radius:8px;margin-bottom:1rem;border:1px solid}
+.flash.ok{color:var(--ok);border-color:var(--ok)}.flash.error{color:var(--accent);border-color:var(--accent)}.flash.info{color:var(--info);border-color:var(--info)}
+.tag{font-size:.75rem;border:1px solid var(--line);border-radius:99px;padding:.1rem .6rem;color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}.tag.wait{color:var(--warn);border-color:var(--warn)}
+.copy{display:flex;gap:.5rem;align-items:center;margin:.75rem 0}.copy input{margin:0}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.5rem}
+form.inline{display:flex;gap:.5rem;align-items:center}
+.reveal{text-align:center}.big{font-size:2.2rem;font-weight:800;margin:.25rem 0}
+.wish p{margin:.4rem 0}hr{border:0;border-top:1px solid var(--line)}
+
+/* Tema natalino (só CSS: a CSP bloqueia fontes e estilos externos) */
+body{min-height:100vh;background-image:radial-gradient(var(--snow) 2px,transparent 2.5px),radial-gradient(var(--snow) 3px,transparent 3.5px);background-size:46px 46px,74px 74px;background-position:0 0,23px 37px}
+.top{background:var(--pine);border-bottom:0;position:relative;padding-bottom:calc(.75rem + 8px);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(45deg,#c1272d 0 12px,#fff 12px 24px)}
+.brand{color:#fff;font-size:1.2rem}.brand::after{content:" 🎄"}
+.top nav a,.top .link{color:#fff;padding:.2rem .6rem;border-radius:99px}
+.top nav a:hover,.top .link:hover{background:var(--gold);color:#2b1d00;text-decoration:none}
+h1,h2{font-family:Georgia,"Times New Roman",serif}
+h1{color:var(--accent);text-align:center}h1::before{content:"❄ ";color:var(--gold)}h1::after{content:" ❄";color:var(--gold)}
+h2{color:var(--ok);border-bottom:2px dashed var(--gold);padding-bottom:.4rem}
+.card{border-top:5px solid var(--accent);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.card:nth-of-type(even){border-top-color:var(--ok)}
+.btn{border-radius:99px;box-shadow:inset 0 0 0 2px var(--gold)}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost,.btn.danger{box-shadow:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+input[type=checkbox]{accent-color:var(--ok)}
+.reveal{border-top-color:var(--gold)}.big{color:var(--accent)}
+.wrap::after{content:"🎅 🎁 ⭐ 🦌 🔔";display:block;text-align:center;font-size:1.4rem;padding:1rem 0;letter-spacing:.3rem}

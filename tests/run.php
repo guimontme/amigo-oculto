@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+// Rodar: docker compose exec app php tests/run.php   (sem dependências externas)
+
+require __DIR__ . '/../src/bootstrap.php';
+
+use App\Db;
+use App\Draw\{Drawer, DrawService, Vault};
+
+$fails = 0; $passes = 0;
+function check(string $name, bool $cond): void {
+    global $fails, $passes;
+    if ($cond) { $passes++; echo "  ok   $name\n"; } else { $fails++; echo "  FAIL $name\n"; }
+}
+
+echo "Drawer\n";
+$allOk = true;
+for ($n = 3; $n <= 14; $n++) {
+    for ($k = 0; $k < 40; $k++) {
+        $ids = range(1, $n);
+        $forb = [1 => [2], 2 => [1], 3 => [4], 4 => [3]];
+        if ($n < 4) $forb = [1 => [2]];
+        $r = Drawer::draw($ids, $forb);
+        if ($r === null || count($r) !== $n || count(array_unique($r)) !== $n) { $allOk = false; continue; }
+        foreach ($r as $g => $t) if ($g === $t || in_array($t, $forb[$g] ?? [], true)) $allOk = false;
+    }
+}
+check('sem auto-sorteio, 1 por pessoa, respeita restrições (n=3..14)', $allOk);
+check('caso impossível retorna null', Drawer::draw([1, 2, 3], [1 => [2, 3]]) === null);
+check('menos de 2 pessoas retorna null', Drawer::draw([1]) === null);
+$seen = [];
+for ($i = 0; $i < 200; $i++) $seen[json_encode(Drawer::draw(range(1, 6)))] = 1;
+check('sorteio varia (não é determinístico)', count($seen) > 20);
+
+echo "Vault\n";
+[$pub, $salt, $enc] = Vault::newKeyring('123456');
+check('PIN errado não abre', Vault::unlock('654321', $salt, $enc) === null);
+$sec = Vault::unlock('123456', $salt, $enc);
+check('PIN certo abre', $sec !== null);
+$sealed = Vault::seal('42', $pub);
+check('sealed box abre com a chave certa', Vault::open($sealed, $sec, $pub) === '42');
+[$pub2, $s2, $e2] = Vault::newKeyring('111111');
+check('outra pessoa não abre', Vault::open($sealed, Vault::unlock('111111', $s2, $e2), $pub2) === null);
+check('texto cifrado não contém o id em claro', !str_contains($sealed, '42'));
+
+echo "Privacidade (admin não lê resultados)\n";
+$leak = [];
+foreach (array_merge(glob(__DIR__ . '/../src/Admin/*.php'), glob(__DIR__ . '/../views/admin/*.php'), [__DIR__ . '/../views/layout.php']) as $f) {
+    if (stripos(file_get_contents($f), 'draw_results') !== false) $leak[] = basename($f);
+}
+check('nenhum arquivo de admin referencia draw_results' . ($leak ? ' (' . implode(',', $leak) . ')' : ''), !$leak);
+$ref = [];
+foreach (['src/Participant', 'src/Draw'] as $d) foreach (glob(__DIR__ . "/../$d/*.php") as $f)
+    if (stripos(file_get_contents($f), 'draw_results') !== false) $ref[] = basename($f);
+sort($ref);
+check('só Participant e DrawService tocam draw_results (' . implode(',', $ref) . ')', $ref === ['DrawService.php', 'ParticipantController.php']);
+
+echo "Banco\n";
+$pdo = Db::pdo();
+$pdo->beginTransaction();
+try {
+    $eid = Db::insert("INSERT INTO events (name, year, price_min, price_max) VALUES ('Teste', 2026, 50, 100)");
+    for ($i = 1; $i <= 3; $i++) Db::exec('INSERT INTO admins (event_id,name,email,password_hash) VALUES (?,?,?,?)', [$eid, "A$i", "t$i@test.local", 'x']);
+    $blocked = false;
+    try { Db::exec('INSERT INTO admins (event_id,name,email,password_hash) VALUES (?,?,?,?)', [$eid, 'A4', 't4@test.local', 'x']); }
+    catch (PDOException $e) { $blocked = true; }
+    check('banco impede o 4º admin', $blocked);
+
+    $ids = [];
+    $pins = [];
+    foreach (['Ana', 'Bia', 'Caio', 'Davi', 'Eva'] as $nm) {
+        $pin = (string) random_int(100000, 999999);
+        [$pub, $salt, $enc] = Vault::newKeyring($pin);
+        $id = Db::insert('INSERT INTO participants (event_id,name,token,public_key,key_salt,enc_secret) VALUES (?,?,?,?,?,?)',
+            [$eid, $nm, bin2hex(random_bytes(32)), $pub, $salt, $enc]);
+        $ids[$nm] = $id; $pins[$id] = $pin;
+    }
+    Db::exec('INSERT INTO exclusions VALUES (?,?),(?,?)', [$ids['Ana'], $ids['Bia'], $ids['Bia'], $ids['Ana']]);
+
+    DrawService::run($eid);
+    $rows = Db::all('SELECT p.*, r.sealed FROM participants p JOIN draw_results r ON r.participant_id = p.id WHERE p.event_id = ?', [$eid]);
+    $got = [];
+    foreach ($rows as $p) {
+        $sec = Vault::unlock($pins[$p['id']], $p['key_salt'], $p['enc_secret']);
+        $got[(int) $p['id']] = (int) Vault::open($p['sealed'], $sec, $p['public_key']);
+    }
+    check('5 resultados, cada um abre com o próprio PIN', count($got) === 5);
+    check('ninguém tirou a si mesmo, todos recebem 1', count(array_unique($got)) === 5 && !array_intersect_key(array_flip(array_keys($got)), array_flip(array_filter($got, fn($v, $k) => $v === $k, ARRAY_FILTER_USE_BOTH))));
+    check('restrição Ana↔Bia respeitada', $got[$ids['Ana']] !== $ids['Bia'] && $got[$ids['Bia']] !== $ids['Ana']);
+
+    $twice = false;
+    try { DrawService::run($eid); } catch (RuntimeException $e) { $twice = true; }
+    check('não sorteia duas vezes sem desfazer', $twice);
+    DrawService::wipe($eid);
+    check('wipe apaga resultados', (int) Db::one('SELECT COUNT(*) c FROM draw_results')['c'] === 0);
+
+    Db::exec('UPDATE participants SET public_key=NULL WHERE id=?', [$ids['Eva']]);
+    $pend = false;
+    try { DrawService::run($eid); } catch (RuntimeException $e) { $pend = str_contains($e->getMessage(), 'Eva'); }
+    check('exige PIN de todos antes do sorteio', $pend);
+} finally {
+    $pdo->rollBack();
+}
+
+echo "\n$passes ok, $fails falha(s)\n";
+exit($fails ? 1 : 0);

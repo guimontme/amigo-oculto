@@ -1,0 +1,133 @@
+# Publicando o Amigo Oculto na HostGator
+
+Guia para hospedagem compartilhada com cPanel. A hospedagem compartilhada **não roda o Docker** do projeto,
+mas o app é PHP puro (sem Composer) e deve funcionar com os ajustes abaixo.
+
+> Este roteiro ainda **não foi testado na HostGator**. Confirme as versões e recursos no painel do seu plano.
+
+## 1. Requisitos
+
+- [ ] Plano de hospedagem com cPanel
+- [ ] Domínio ou subdomínio, ex.: `amigooculto.seudominio.com.br` (o endereço `.lan` só funciona na rede local)
+- [ ] PHP 8.3, com as extensões `pdo_mysql` e `sodium`
+- [ ] Banco MySQL (o MariaDB não aparece como disponível nos planos compartilhados)
+- [ ] Certificado SSL ativo
+
+## 2. Estrutura de pastas no servidor
+
+```
+amigooculto/
+├── public/        ← raiz do subdomínio (única pasta acessível pela web)
+│   ├── .htaccess  ← criar (passo 6)
+│   ├── index.php
+│   └── assets/
+├── src/
+└── views/
+```
+
+**Não envie:** `.env`, `docker/`, `docker-compose.yml`, `tests/`, `docs/`, `PROMPT.md`.
+
+O app usa caminhos a partir da raiz (`/admin`, `/assets/...`). Por isso ele precisa de um domínio ou
+subdomínio próprio; em uma subpasta como `seudominio.com.br/amigo` não funciona sem alterar o código.
+
+## 3. Criar o subdomínio
+
+1. No cPanel, abra **Domínios** e crie o subdomínio.
+2. Desmarque **Share document root**.
+3. Defina a raiz do documento como `amigooculto/public`.
+4. Selecione o PHP 8.3 para esse domínio e confira as extensões `pdo_mysql` e `sodium`.
+5. Confirme que o SSL foi emitido para o subdomínio.
+
+## 4. Enviar os arquivos
+
+Pelo Gerenciador de Arquivos do cPanel (envie um `.zip` e extraia) ou por FTP/SFTP,
+copie `public/`, `src/` e `views/` para `amigooculto/`.
+
+Para gerar o `.zip` no seu computador, na pasta do projeto:
+
+```bash
+zip -r amigooculto.zip public src views
+```
+
+## 5. Criar o banco de dados
+
+1. No cPanel, abra **Bancos de dados MySQL**.
+2. Crie um banco e um usuário com senha forte.
+3. Associe o usuário ao banco com **todos os privilégios**.
+4. No **phpMyAdmin**, selecione o banco e importe `db/schema.sql`.
+
+O limite de 3 administradores usa um *trigger*. Se a importação falhar na parte `CREATE TRIGGER`
+por falta de permissão, peça ajuda ao suporte. Confira se todas as tabelas foram criadas.
+
+## 6. Configurar o `.htaccess`
+
+No Docker, a configuração vem do `.env` e os cabeçalhos de segurança vêm do Nginx.
+Na HostGator, os dois ficam em `amigooculto/public/.htaccess`:
+
+```apache
+# Configuração do app (troque pelos seus dados)
+SetEnv APP_URL "https://amigooculto.seudominio.com.br"
+SetEnv DB_HOST "localhost"
+SetEnv DB_NAME "usuario_amigo"
+SetEnv DB_USER "usuario_amigo"
+SetEnv DB_PASS "uma-senha-forte"
+
+Options -Indexes
+DirectoryIndex index.php
+
+# HTTPS obrigatório e todas as rotas no index.php
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+
+# Cabeçalhos de segurança (equivalentes aos do Nginx)
+<IfModule mod_headers.c>
+  Header always set X-Frame-Options "DENY"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+</IfModule>
+```
+
+O nome do banco e do usuário no cPanel costuma ter um prefixo da sua conta; copie exatamente como aparece.
+
+`APP_URL` deve começar com `https://`: ele monta os links dos participantes e ativa o cookie seguro.
+
+## 7. Primeiro acesso
+
+1. Abra `https://amigooculto.seudominio.com.br/setup` **assim que publicar**: quem chegar primeiro cria o administrador.
+2. Crie o evento e o administrador com uma senha nova.
+3. Cadastre os participantes e envie o link pessoal de cada um.
+
+O guia assume um banco vazio. Os links gerados no ambiente local apontam para o endereço local.
+
+## 8. Checklist final
+
+- [ ] A página inicial abre com HTTPS e com o estilo aplicado
+- [ ] `/admin/login` funciona
+- [ ] O link de um participante abre e permite criar o PIN
+- [ ] O link copiado começa com o seu domínio
+- [ ] `https://seudominio/.htaccess` retorna erro de acesso negado
+
+## Problemas comuns
+
+| Sintoma | O que verificar |
+|---|---|
+| Erro 500 em todas as páginas | Log de erros no cPanel; versão do PHP; sintaxe do `.htaccess` |
+| "Algo deu errado" | Dados do banco no `.htaccess`; se o `schema.sql` foi importado |
+| 404 em `/admin` ou `/setup` | Se o `.htaccess` está em `public/` |
+| Página sem estilo | Se a raiz do subdomínio aponta para `amigooculto/public` |
+| Links dos participantes errados | Valor de `APP_URL` |
+
+## Cuidados
+
+- Faça backup do banco pelo cPanel, principalmente depois do sorteio.
+- O `.htaccess` contém a senha do banco: não o coloque em repositórios públicos.
+- Leia a seção de privacidade do `README.md`: quem controla o servidor ainda poderia adulterar o app.
+
+## Referências
+
+- [Compatibilidades da HostGator](https://suporte.hostgator.com.br/hc/pt-br/articles/30811116692115-Quais-s%C3%A3o-as-compatibilidades-da-HostGator)
+- [Como adicionar subdomínios na hospedagem](https://suporte.hostgator.com.br/hc/pt-br/articles/30814940779283-Como-adicionar-subdom%C3%ADnios-na-hospedagem)
