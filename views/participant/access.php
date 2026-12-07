@@ -1,7 +1,7 @@
 <h1>Olá, <?= e($p['name']) ?>!</h1>
 <form method="post" class="card stack narrow">
   <?= csrf_field() ?>
-  <input type="text" value="<?= e($p['name']) ?>" autocomplete="username" readonly hidden>
+  <input type="text" value="<?= e($p['email'] ?: $p['name']) ?>" autocomplete="username" readonly hidden>
   <?php if ($first): ?>
     <p>Crie a sua <strong>senha</strong>. Ela protege o seu sorteado e <strong>não pode ser recuperada</strong>: guarde bem!</p>
     <label>Senha (mínimo de 8 caracteres) <input name="password" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>

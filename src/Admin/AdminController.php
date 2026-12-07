@@ -186,11 +186,9 @@ final class AdminController
         $list = Db::all('SELECT id, name, email, token, public_key IS NOT NULL AS ativo, viewed_at, prefers_surprise
                          FROM participants WHERE event_id = ? ORDER BY name', [$event['id']]);
         $base = app_url();
-        $count = array_count_values(array_map(fn($p) => Names::key($p['name']), $list));
         foreach ($list as &$p) {
             $p['link'] = $base . '/p/' . $p['token'];
-            $p['message'] = InviteMessage::build($p['name'], (bool) $p['ativo'], $p['link'], $event, $base);
-            $p['duplicate'] = $count[Names::key($p['name'])] > 1;
+            $p['message'] = InviteMessage::build($p['name'], $p['email'], (bool) $p['ativo'], $p['link'], $event, $base);
         }
         unset($p);
         render('admin/participants', ['title' => 'Participantes', 'event' => $event, 'list' => $list]);
@@ -201,17 +199,19 @@ final class AdminController
         $admin = self::admin();
         $event = self::event($admin);
         $name = Names::clean((string) ($_POST['name'] ?? ''));
-        $email = trim($_POST['email'] ?? '');
+        $email = mb_strtolower(trim($_POST['email'] ?? ''));
         if ($event['drawn_at']) {
             flash('error', 'O sorteio já foi feito. Desfaça-o antes de alterar participantes.');
         } elseif ($name === '' || mb_strlen($name) > 120) {
             flash('error', 'Informe o nome do participante.');
-        } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            flash('error', 'E-mail inválido.');
+        } elseif (!BulkParser::validEmail($email)) {
+            flash('error', 'Informe um e-mail válido: é com ele que a pessoa entra.');
+        } elseif (self::emailTaken($event, $email)) {
+            flash('error', 'Esse e-mail já está em uso por outro participante.');
         } elseif (in_array(Names::key($name), array_map([Names::class, 'key'], self::names($event)), true)) {
             flash('error', 'Já existe alguém com esse nome. Acrescente um sobrenome ou apelido.');
         } else {
-            self::insertParticipant($event, $name, $email ?: null);
+            self::insertParticipant($event, $name, $email);
             self::audit($admin, 'Participante adicionado');
             flash('ok', "$name adicionado(a).");
         }
@@ -226,7 +226,8 @@ final class AdminController
             flash('error', 'O sorteio já foi feito. Desfaça-o antes de alterar participantes.');
             redirect('/admin/participantes');
         }
-        $r = BulkParser::parse((string) ($_POST['list'] ?? ''), self::names($event));
+        $r = BulkParser::parse((string) ($_POST['list'] ?? ''), self::names($event),
+            array_filter(array_column(Db::all('SELECT email FROM participants WHERE event_id = ?', [$event['id']]), 'email')));
         Db::transaction(function () use ($event, $r) {
             foreach ($r['ok'] as [$name, $email]) self::insertParticipant($event, $name, $email);
         });
@@ -239,12 +240,62 @@ final class AdminController
         redirect('/admin/participantes');
     }
 
+    /** Troca o e-mail de login. Permitido mesmo depois do sorteio, pois não altera o resultado. */
+    public static function updateEmail(string $id): void
+    {
+        $admin = self::admin();
+        $event = self::event($admin);
+        $email = mb_strtolower(trim($_POST['email'] ?? ''));
+        if (!BulkParser::validEmail($email)) {
+            flash('error', 'E-mail inválido.');
+        } elseif (self::emailTaken($event, $email, (int) $id)) {
+            flash('error', 'Esse e-mail já está em uso por outro participante.');
+        } else {
+            Db::exec('UPDATE participants SET email = ? WHERE id = ? AND event_id = ?', [$email, (int) $id, $event['id']]);
+            self::audit($admin, 'E-mail de participante alterado');
+            flash('ok', 'E-mail salvo.');
+        }
+        redirect('/admin/participantes');
+    }
+
+    public static function removeSelected(): void
+    {
+        $admin = self::admin();
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])))));
+        if (!$ids) {
+            flash('error', 'Marque pelo menos um participante.');
+        } elseif (empty($_POST['confirm'])) {
+            flash('error', 'Marque a confirmação para remover.');
+        } else {
+            $n = Db::transaction(function () use ($admin, $ids) {
+                // Trava o evento para um sorteio não acontecer no meio da remoção.
+                $event = Db::one('SELECT * FROM events WHERE id = ? FOR UPDATE', [$admin['event_id']]);
+                if ($event['drawn_at']) return null;
+                $in = implode(',', array_fill(0, count($ids), '?'));
+                return Db::exec("DELETE FROM participants WHERE event_id = ? AND id IN ($in)", [$event['id'], ...$ids]);
+            });
+            if ($n === null) {
+                flash('error', 'O sorteio já foi feito. Desfaça-o antes de alterar participantes.');
+            } else {
+                self::audit($admin, "$n participante(s) removido(s)");
+                flash('ok', "$n participante(s) removido(s).");
+            }
+        }
+        redirect('/admin/participantes');
+    }
+
+    private static function emailTaken(array $event, string $email, int $exceptId = 0): bool
+    {
+        return (bool) Db::one('SELECT id FROM participants WHERE event_id = ? AND LOWER(email) = ? AND id <> ?',
+            [$event['id'], $email, $exceptId]);
+    }
+
     private static function names(array $event): array
     {
         return array_column(Db::all('SELECT name FROM participants WHERE event_id = ?', [$event['id']]), 'name');
     }
 
-    private static function insertParticipant(array $event, string $name, ?string $email): void
+    private static function insertParticipant(array $event, string $name, string $email): void
     {
         Db::exec('INSERT INTO participants (event_id, name, email, token) VALUES (?,?,?,?)',
             [$event['id'], $name, $email, bin2hex(random_bytes(32))]);

@@ -6,7 +6,7 @@ namespace App\Admin;
 final class InviteMessage
 {
     /** Texto de convite para o admin copiar e enviar em conversa privada. */
-    public static function build(string $name, bool $active, string $link, array $event, string $base): string
+    public static function build(string $name, ?string $email, bool $active, string $link, array $event, string $base): string
     {
         $title = $event['name'];
         if (!str_contains($title, (string) $event['year'])) $title .= ' ' . $event['year'];
@@ -23,11 +23,11 @@ final class InviteMessage
         $lines[] = $link;
         $lines[] = '';
         if ($active) {
-            $lines[] = "Entre pelo link ou em $base/ com o nome \"$name\" e a sua senha.";
+            $lines[] = $email ? "Entre pelo link ou em $base/ com o e-mail $email e a sua senha." : 'Entre por esse link com a sua senha.';
         } else {
             $lines[] = '1. Abra o link e crie a sua senha (mínimo de 8 caracteres).';
             $lines[] = '2. Monte a sua lista de desejos.';
-            $lines[] = "3. Depois, é só entrar em $base/ com o nome \"$name\" e a senha.";
+            $lines[] = $email ? "3. Depois, é só entrar em $base/ com o e-mail $email e a senha." : '3. Guarde este link: é por ele que você volta.';
         }
         return implode("\n", $lines);
     }

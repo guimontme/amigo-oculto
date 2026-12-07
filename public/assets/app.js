@@ -23,3 +23,10 @@ document.addEventListener('click', async (ev) => {
   btn.textContent = ok ? 'Copiado!' : 'Não foi possível copiar';
   setTimeout(() => (btn.textContent = old), 1500);
 });
+
+// "Selecionar todos"
+document.addEventListener('change', (ev) => {
+  const name = ev.target.dataset.selectAll;
+  if (!name) return;
+  document.querySelectorAll(`input[name="${name}"]`).forEach((c) => (c.checked = ev.target.checked));
+});

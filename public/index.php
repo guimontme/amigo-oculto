@@ -22,6 +22,8 @@ $routes = [
     ['GET',  '#^/admin/participantes$#', [A::class, 'participants']],
     ['POST', '#^/admin/participantes$#', [A::class, 'addParticipant']],
     ['POST', '#^/admin/participantes/lote$#', [A::class, 'addBulk']],
+    ['POST', '#^/admin/participantes/remover$#', [A::class, 'removeSelected']],
+    ['POST', '#^/admin/participantes/(\d+)/email$#', [A::class, 'updateEmail']],
     ['POST', '#^/admin/participantes/(\d+)/remover$#', [A::class, 'removeParticipant']],
     ['POST', '#^/admin/participantes/(\d+)/resetar$#', [A::class, 'resetParticipant']],
     ['GET',  '#^/admin/restricoes$#', [A::class, 'exclusions']],

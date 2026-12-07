@@ -12,7 +12,7 @@
 <form method="post" action="/entrar" class="card stack narrow">
   <?= csrf_field() ?>
   <h2>Entrar</h2>
-  <label>Seu nome <input name="name" required maxlength="120" autocomplete="username" placeholder="Como está no convite"></label>
+  <label>Seu e-mail <input name="email" type="email" required maxlength="190" autocomplete="username" placeholder="O mesmo do convite"></label>
   <label>Senha <input name="password" type="password" required maxlength="64" autocomplete="current-password"></label>
   <button class="btn block">Ver meu amigo oculto</button>
   <p class="muted small-text"><strong>Primeiro acesso?</strong> Abra o link pessoal que você recebeu e crie a sua senha.</p>

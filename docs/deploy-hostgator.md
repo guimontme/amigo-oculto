@@ -167,5 +167,12 @@ Depois de preencher a senha no `index.php` do servidor, não o sobrescreva ao en
 4. O pacote não altera o `index.php` da raiz nem o `.htaccess` da raiz do método alternativo.
    No método com raiz em `public/`, confira se o `public/.htaccess` continua lá (o pacote não o contém).
 5. Não é preciso mudar o banco de dados.
-6. Abra o site e confira a entrada pela página inicial e o `/admin`.
+6. Abra o site e confira a entrada (e-mail e senha) pela página inicial e o `/admin`.
 
+7. **Apague o `.zip` do servidor** depois de extrair: um pacote esquecido na pasta pode ser baixado por qualquer pessoa.
+
+Se o seu `.htaccess` é anterior a esta versão, acrescente logo abaixo de `RewriteEngine On`:
+
+```apache
+RewriteRule \.(zip|tar|gz|sql|bak|log)$ - [F,NC,L]
+```

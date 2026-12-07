@@ -5,7 +5,6 @@ namespace App\Participant;
 
 use App\Db;
 use App\Draw\Vault;
-use App\Names;
 use App\Wishlist;
 
 final class ParticipantController
@@ -18,7 +17,7 @@ final class ParticipantController
         $id = $_SESSION['pid'] ?? null;
         $p = $id ? Db::one('SELECT * FROM participants WHERE id = ?', [$id]) : null;
         if (!$p) {
-            flash('error', 'Entre com o seu nome e senha, ou abra o seu link pessoal.');
+            flash('error', 'Entre com o seu e-mail e senha, ou abra o seu link pessoal.');
             redirect('/');
         }
         return $p;
@@ -72,7 +71,7 @@ final class ParticipantController
         return Password::validate($password, $name);
     }
 
-    // ---------- página inicial: nome + senha ----------
+    // ---------- página inicial: e-mail + senha ----------
     public static function home(): void
     {
         $event = Db::one('SELECT * FROM events ORDER BY id LIMIT 1');
@@ -85,7 +84,7 @@ final class ParticipantController
 
     public static function login(): void
     {
-        $name = Names::key((string) ($_POST['name'] ?? ''));
+        $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
         $password = (string) ($_POST['password'] ?? '');
         // Chave própria na tabela de tentativas, para não interferir no login do admin.
         $ipKey = 'p' . substr(hash('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? '0')), 0, 40);
@@ -99,22 +98,22 @@ final class ParticipantController
         $people = $event ? Db::all('SELECT * FROM participants WHERE event_id = ? AND public_key IS NOT NULL', [$event['id']]) : [];
         $tried = false;
         foreach ($people as $p) {
-            if (Names::key($p['name']) !== $name || self::isLocked($p)) continue;
+            if ($email === '' || mb_strtolower((string) $p['email']) !== $email || self::isLocked($p)) continue;
             $tried = true;
             if (($secret = self::unlock($p, $password)) !== null) redirect(self::startSession($p, $secret));
         }
-        // Gasta o mesmo tempo quando o nome não existe, para não revelar quem participa.
+        // Gasta o mesmo tempo quando o e-mail não existe, para não revelar quem participa.
         if (!$tried) Vault::unlock($password, random_bytes(SODIUM_CRYPTO_PWHASH_SALTBYTES), random_bytes(72));
 
         Db::exec('INSERT INTO login_attempts (ip) VALUES (?)', [$ipKey]);
-        flash('error', 'Nome ou senha incorretos. No primeiro acesso, use o seu link pessoal. Após 5 erros o acesso fica bloqueado por 15 minutos.');
+        flash('error', 'E-mail ou senha incorretos. No primeiro acesso, use o seu link pessoal. Após 5 erros o acesso fica bloqueado por 15 minutos.');
         redirect('/');
     }
 
     // ---------- acesso por link ----------
     public static function accessForm(string $token): void
     {
-        $p = Db::one('SELECT id, name, public_key FROM participants WHERE token = ?', [$token]);
+        $p = Db::one('SELECT id, name, email, public_key FROM participants WHERE token = ?', [$token]);
         if (!$p) {
             http_response_code(404);
             render('error', ['title' => 'Link inválido', 'message' => 'Este link não é válido. Peça um novo ao administrador.']);

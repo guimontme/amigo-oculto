@@ -41,7 +41,7 @@
   <summary>🔒 Trocar minha senha</summary>
   <form method="post" action="/meu/senha" class="stack">
     <?= csrf_field() ?>
-    <input type="text" value="<?= e($me['name']) ?>" autocomplete="username" readonly hidden>
+    <input type="text" value="<?= e($me['email'] ?: $me['name']) ?>" autocomplete="username" readonly hidden>
     <label>Senha atual (ou PIN antigo) <input name="current" type="password" maxlength="64" required autocomplete="current-password"></label>
     <label>Nova senha (mínimo de 8 caracteres) <input name="password" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>
     <label>Repita a nova senha <input name="password2" type="password" minlength="8" maxlength="64" required autocomplete="new-password"></label>

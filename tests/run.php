@@ -66,11 +66,11 @@ $sec = Vault::unlock('123456', $salt, $enc);
 [$salt2, $enc2] = Vault::rewrap($sec, 'rena-azul-42');
 check('troca de senha mantém o resultado legível', Vault::unlock('123456', $salt2, $enc2) === null
     && Vault::open($sealed, Vault::unlock('rena-azul-42', $salt2, $enc2), $pub) === '7');
-$b = App\Admin\BulkParser::parse("Maria\n\n  João   Souza ; j@x.com\nana, errado\nMARIA\njose\nBia\tb@x.com", ['José']);
-check('lote: aceita nome e e-mail', $b['ok'] === [['Maria', null], ['João Souza', 'j@x.com'], ['Bia', 'b@x.com']]);
-check('lote: ignora e-mail inválido e repetidos', count($b['skipped']) === 3);
-$msg = App\Admin\InviteMessage::build('Bia', false, 'https://x/p/abc', ['name' => 'Família', 'year' => 2026, 'price_min' => 50, 'price_max' => 100, 'reveal_date' => '2026-12-24'], 'https://x');
-check('convite traz link, nome e data', str_contains($msg, 'https://x/p/abc') && str_contains($msg, 'Bia') && str_contains($msg, '24/12/2026'));
+$b = App\Admin\BulkParser::parse("Maria, M@x.com\n\n  João   Souza ; j@x.com\nana, errado\nMARIA, m2@x.com\njose, z@x.com\nSem\nCaio, j@x.com\nDuda, ja@x.com\nBia\tb@x.com", ['José'], ['JA@x.com']);
+check('lote: aceita nome e e-mail', $b['ok'] === [['Maria', 'm@x.com'], ['João Souza', 'j@x.com'], ['Bia', 'b@x.com']]);
+check('lote: ignora sem e-mail, inválido e repetidos', count($b['skipped']) === 6);
+$msg = App\Admin\InviteMessage::build('Bia', 'bia@x.com', false, 'https://x/p/abc', ['name' => 'Família', 'year' => 2026, 'price_min' => 50, 'price_max' => 100, 'reveal_date' => '2026-12-24'], 'https://x');
+check('convite traz link, e-mail e data', str_contains($msg, 'https://x/p/abc') && str_contains($msg, 'bia@x.com') && str_contains($msg, '24/12/2026'));
 
 echo "Banco\n";
 $pdo = Db::pdo();

@@ -21,7 +21,7 @@ Para zerar tudo: `docker compose down -v`.
    restrições (ex.: casais) e a faixa de preço.
 2. O admin cadastra uma pessoa por vez ou **em lote** e copia a **mensagem de convite** com o link pessoal.
    No primeiro acesso, pelo link, a pessoa cria uma **senha (8+ caracteres)** e monta a lista de desejos.
-   Depois pode entrar pelo link ou na página inicial com **nome + senha**. O admin entra em `/admin`.
+   Depois pode entrar pelo link ou na página inicial com **e-mail + senha**. O admin entra em `/admin`.
 3. Com todos ativados, o admin faz o **sorteio**. Cada um entra com o PIN e vê só o seu amigo oculto e a lista dele.
 4. O admin vê apenas o status (sorteio feito; quem já consultou). Nunca os pares.
 
