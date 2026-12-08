@@ -6,13 +6,16 @@ namespace App\Draw;
 use App\Db;
 
 /**
- * Único lugar que ESCREVE em draw_results. O código de admin chama run() e
- * wipe(), mas nunca lê os resultados.
+ * Único lugar que ESCREVE em draw_results. O código de admin chama run(), wipe()
+ * e canRecover(), mas nunca recebe os resultados.
  */
 final class DrawService
 {
     public static function run(int $eventId): void
     {
+        if (!Recovery::configured()) {
+            throw new \RuntimeException('Antes de sortear, configure a APP_KEY no servidor: sem ela não é possível resetar senhas depois.');
+        }
         Db::transaction(function () use ($eventId) {
             $event = Db::one('SELECT * FROM events WHERE id = ? FOR UPDATE', [$eventId]);
             if (!$event) throw new \RuntimeException('Evento não encontrado.');
@@ -38,11 +41,38 @@ final class DrawService
 
             $keys = array_column($people, 'public_key', 'id');
             foreach ($pairs as $giver => $receiver) {
-                Db::exec('INSERT INTO draw_results (participant_id, sealed) VALUES (?, ?)',
-                    [$giver, Vault::seal((string) $receiver, $keys[$giver])]);
+                Db::exec('INSERT INTO draw_results (participant_id, sealed, recovery) VALUES (?, ?, ?)',
+                    [$giver, Vault::seal((string) $receiver, $keys[$giver]), Recovery::seal($giver, $receiver)]);
             }
             Db::exec('UPDATE events SET drawn_at = NOW() WHERE id = ?', [$eventId]);
         });
+    }
+
+    /** O resultado deste participante sobrevive a uma troca de senha? */
+    public static function canRecover(int $participantId): bool
+    {
+        if (!Recovery::configured()) return false;
+        $row = Db::one('SELECT recovery FROM draw_results WHERE participant_id = ?', [$participantId]);
+        return $row !== null && $row['recovery'] !== null && Recovery::open($row['recovery'], $participantId) !== null;
+    }
+
+    /** Depois de um reset: cifra o mesmo resultado para a chave pública nova. */
+    public static function reseal(int $participantId, string $publicKey): void
+    {
+        $row = Db::one('SELECT recovery FROM draw_results WHERE participant_id = ?', [$participantId]);
+        if (!$row) return; // ainda não houve sorteio
+        $receiver = $row['recovery'] === null ? null : Recovery::open($row['recovery'], $participantId);
+        if ($receiver === null) throw new \RuntimeException('Não foi possível recuperar o resultado. Avise o administrador.');
+        Db::exec('UPDATE draw_results SET sealed = ? WHERE participant_id = ?',
+            [Vault::seal((string) $receiver, $publicKey), $participantId]);
+    }
+
+    /** Sorteios anteriores à APP_KEY: cria a cópia quando o próprio participante abre o resultado. */
+    public static function backfill(int $participantId, int $receiver): void
+    {
+        if (!Recovery::configured()) return;
+        Db::exec('UPDATE draw_results SET recovery = ? WHERE participant_id = ? AND recovery IS NULL',
+            [Recovery::seal($participantId, $receiver), $participantId]);
     }
 
     /** Apaga o sorteio (para refazer). */

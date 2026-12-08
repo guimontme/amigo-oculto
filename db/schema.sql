@@ -59,10 +59,11 @@ CREATE TABLE exclusions (
   FOREIGN KEY (receiver_id) REFERENCES participants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Somente texto cifrado (sealed box). Nenhum código de admin lê esta tabela.
+-- Somente texto cifrado. Nenhum código de admin lê esta tabela.
 CREATE TABLE draw_results (
   participant_id INT UNSIGNED PRIMARY KEY,
   sealed VARBINARY(128) NOT NULL,
+  recovery VARBINARY(128) NULL,        -- cópia cifrada com a APP_KEY do servidor
   FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

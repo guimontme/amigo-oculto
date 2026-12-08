@@ -5,7 +5,9 @@ declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
 
 use App\Db;
-use App\Draw\{Drawer, DrawService, Vault};
+use App\Draw\{Drawer, DrawService, Recovery, Vault};
+
+putenv('APP_KEY=' . str_repeat('t', 64)); // chave só dos testes
 
 $fails = 0; $passes = 0;
 function check(string $name, bool $cond): void {
@@ -108,6 +110,27 @@ try {
     $twice = false;
     try { DrawService::run($eid); } catch (RuntimeException $e) { $twice = true; }
     check('não sorteia duas vezes sem desfazer', $twice);
+    // Reset de senha: só as chaves da pessoa mudam; o resultado é recifrado para a senha nova.
+    $ana = $ids['Ana'];
+    $others = fn() => Db::all('SELECT participant_id, sealed FROM draw_results WHERE participant_id <> ? ORDER BY participant_id', [$ana]);
+    $before = $others();
+    check('resultado é recuperável', DrawService::canRecover($ana));
+    [$npub, $nsalt, $nenc] = Vault::newKeyring('rena-azul-42');
+    DrawService::reseal($ana, $npub);
+    $sealed = Db::one('SELECT sealed FROM draw_results WHERE participant_id = ?', [$ana])['sealed'];
+    check('senha nova abre o mesmo amigo oculto',
+        (int) Vault::open($sealed, Vault::unlock('rena-azul-42', $nsalt, $nenc), $npub) === $got[$ana]);
+    check('resultado dos outros não muda', $others() === $before);
+    putenv('APP_KEY=' . str_repeat('x', 64));
+    check('outra APP_KEY não recupera', !DrawService::canRecover($ana));
+    putenv('APP_KEY=curta');
+    check('APP_KEY curta não vale', !Recovery::configured());
+    putenv('APP_KEY=' . str_repeat('t', 64));
+    Db::exec('UPDATE draw_results SET recovery = NULL WHERE participant_id = ?', [$ana]);
+    check('sorteio antigo não é recuperável', !DrawService::canRecover($ana));
+    DrawService::backfill($ana, $got[$ana]);
+    check('entrar com a senha cria a cópia de recuperação', DrawService::canRecover($ana));
+
     DrawService::wipe($eid);
     check('wipe apaga resultados', (int) Db::one('SELECT COUNT(*) c FROM draw_results')['c'] === 0);
 

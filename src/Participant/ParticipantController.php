@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Participant;
 
 use App\Db;
+use App\Draw\DrawService;
 use App\Draw\Vault;
 use App\Wishlist;
 
@@ -58,7 +59,10 @@ final class ParticipantController
         $row = Db::one('SELECT sealed FROM draw_results WHERE participant_id = ?', [$p['id']]);
         if ($row) {
             $id = Vault::open($row['sealed'], $secret, $p['public_key']);
-            if ($id !== null) $_SESSION['giftee'] = (int) $id;
+            if ($id !== null) {
+                $_SESSION['giftee'] = (int) $id;
+                DrawService::backfill((int) $p['id'], (int) $id);
+            }
         }
         sodium_memzero($secret);
         return $row ? '/meu/amigo' : '/meu/lista';
@@ -129,21 +133,30 @@ final class ParticipantController
         $back = '/p/' . $token;
         $password = (string) ($_POST['password'] ?? '');
 
-        if ($p['public_key'] === null) { // primeiro acesso: criar a senha
+        if ($p['public_key'] === null) { // primeiro acesso ou senha resetada: criar a senha
             if ($err = self::newPasswordError($p['name'])) {
                 flash('error', $err);
                 redirect($back);
             }
             [$pub, $salt, $enc] = Vault::newKeyring($password);
-            // "public_key IS NULL" impede que dois envios simultâneos troquem a senha um do outro.
-            $done = Db::exec('UPDATE participants SET public_key=?, key_salt=?, enc_secret=? WHERE id=? AND public_key IS NULL',
-                [$pub, $salt, $enc, $p['id']]);
+            try {
+                $done = Db::transaction(function () use ($p, $pub, $salt, $enc) {
+                    // Trava o evento para um sorteio não ser feito ou desfeito no meio.
+                    Db::one('SELECT id FROM events WHERE id = ? FOR UPDATE', [$p['event_id']]);
+                    // "public_key IS NULL" impede que dois envios simultâneos troquem a senha um do outro.
+                    $done = Db::exec('UPDATE participants SET public_key=?, key_salt=?, enc_secret=? WHERE id=? AND public_key IS NULL',
+                        [$pub, $salt, $enc, $p['id']]);
+                    if ($done) DrawService::reseal((int) $p['id'], $pub);
+                    return $done;
+                });
+            } catch (\RuntimeException $e) {
+                flash('error', $e->getMessage());
+                redirect($back);
+            }
             if (!$done) redirect($back);
-            session_regenerate_id(true);
-            $_SESSION['pid'] = (int) $p['id'];
-            unset($_SESSION['giftee']);
-            flash('ok', 'Senha criada! Guarde-a: ninguém consegue recuperá-la. Agora monte a sua lista de desejos.');
-            redirect('/meu/lista');
+            flash('ok', 'Senha criada! Guarde-a. Confira também a sua lista de desejos.');
+            $p['public_key'] = $pub;
+            redirect(self::startSession($p, Vault::unlock($password, $salt, $enc)));
         }
 
         if (self::isLocked($p)) {

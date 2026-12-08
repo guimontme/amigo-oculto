@@ -315,24 +315,32 @@ final class AdminController
         redirect('/admin/participantes');
     }
 
-    /** Esqueceu a senha: novo link, senha apagada e sorteio desfeito (resultado antigo é irrecuperável). */
+    /** Esqueceu a senha: apaga só a senha e gera um link novo. O sorteio não muda. */
     public static function resetParticipant(string $id): void
     {
         $admin = self::admin();
-        $event = self::event($admin);
         if (empty($_POST['confirm'])) {
-            flash('error', 'Marque a confirmação para resetar o acesso.');
+            flash('error', 'Marque a confirmação para resetar a senha.');
             redirect('/admin/participantes');
         }
-        Db::transaction(function () use ($id, $event) {
-            if (Db::exec('UPDATE participants SET token=?, public_key=NULL, key_salt=NULL, enc_secret=NULL,
-                          pin_failures=0, locked_until=NULL, viewed_at=NULL WHERE id=? AND event_id=?',
-                [bin2hex(random_bytes(32)), (int) $id, $event['id']]) > 0) {
-                DrawService::wipe((int) $event['id']);
-            }
+        $result = Db::transaction(function () use ($id, $admin) {
+            $event = Db::one('SELECT * FROM events WHERE id = ? FOR UPDATE', [$admin['event_id']]);
+            $p = Db::one('SELECT id FROM participants WHERE id = ? AND event_id = ?', [(int) $id, $event['id']]);
+            if (!$p) return 'missing';
+            if ($event['drawn_at'] && !DrawService::canRecover((int) $p['id'])) return 'unrecoverable';
+            Db::exec('UPDATE participants SET token=?, public_key=NULL, key_salt=NULL, enc_secret=NULL,
+                      pin_failures=0, locked_until=NULL WHERE id=?', [bin2hex(random_bytes(32)), $p['id']]);
+            return 'ok';
         });
-        self::audit($admin, 'Acesso de participante resetado (sorteio desfeito)');
-        flash('ok', 'Acesso resetado: use o novo link. O sorteio foi desfeito e precisa ser refeito.');
+        if ($result === 'ok') {
+            self::audit($admin, 'Senha de participante resetada');
+            flash('ok', 'Senha resetada: envie o novo link. O sorteio continua o mesmo.');
+        } elseif ($result === 'unrecoverable') {
+            flash('error', 'Nada foi alterado: não há como recuperar o resultado desta pessoa sem a senha atual. '
+                . 'Confira a APP_KEY do servidor. Em sorteio anterior a ela, a pessoa precisa entrar uma vez com a senha.');
+        } else {
+            flash('error', 'Participante não encontrado.');
+        }
         redirect('/admin/participantes');
     }
 

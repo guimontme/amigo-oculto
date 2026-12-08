@@ -5,13 +5,15 @@ App web em PHP 8.3 + MariaDB + Nginx, tudo em Docker. Especificação original e
 ## Como subir
 
 ```bash
-cp .env.example .env      # troque as senhas
+cp .env.example .env      # troque as senhas e preencha APP_KEY (openssl rand -hex 32)
 docker compose up -d --build
 ```
 
 Abra http://localhost:8080 (porta em `WEB_PORT`). Na primeira vez você cai em **/setup**:
 cria o evento (nome, ano, faixa de preço) e o primeiro administrador. Depois disso o /setup fica bloqueado.
 Em produção use HTTPS e ajuste `APP_URL` (ele monta os links dos participantes e ativa cookie `Secure`).
+
+Banco criado antes dessa versão: rode `db/migrations/001-recuperacao.sql` uma vez.
 
 Para zerar tudo: `docker compose down -v`.
 
@@ -29,13 +31,18 @@ Para zerar tudo: `docker compose down -v`.
 
 - Cada participante tem um par de chaves X25519 gerado ao criar a senha; a chave secreta fica cifrada
   com uma chave derivada da senha (Argon2id).
-- O resultado é guardado como *sealed box* para a chave pública do participante. Ler `draw_results`
-  no banco **não** revela nada sem a senha. Nenhum código/tela de admin lê essa tabela (há teste para isso).
+- O resultado é guardado como *sealed box* para a chave pública do participante, mais uma cópia de
+  recuperação cifrada com a `APP_KEY` do servidor (fora do banco). Ler `draw_results`
+  no banco **não** revela nada sem a senha ou a `APP_KEY`. Nenhum código/tela de admin lê essa tabela (há teste para isso).
 - **Limites honestos:** o servidor conhece os pares em memória durante o sorteio, e quem tem controle
   total do servidor/código poderia alterá-lo. Senhas fracas (ou PINs antigos de 6 dígitos) seriam quebráveis por força bruta
   offline por quem copiasse o banco. O design impede acesso casual e curiosidade de admin, não um atacante
   com acesso à máquina.
-- Esqueceu a senha? Ninguém recupera. O admin usa "Resetar acesso": novo link, senha apagada e o sorteio é desfeito (precisa refazer).
+- Esqueceu a senha? O admin usa "Resetar senha": a senha é apagada, sai um link novo e o **sorteio não muda**.
+  Ao criar a senha nova, a pessoa volta a ver o mesmo amigo oculto.
+- Consequências do reset: quem tem a `APP_KEY` e o banco consegue ler todos os pares, e um admin que reseta
+  alguém recebe o link novo e poderia criar a senha no lugar da pessoa e ver o resultado (ela perceberia,
+  pois o link já teria senha). O reset fica registrado em `audit_log`.
 - Tentativas erradas de senha: bloqueio de 15 min após 5; na página inicial, também 20 falhas/15 min por IP. Login de admin: 5 falhas/15 min por IP.
 
 ## Testes

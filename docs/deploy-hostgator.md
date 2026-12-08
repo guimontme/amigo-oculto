@@ -71,6 +71,8 @@ SetEnv DB_HOST "localhost"
 SetEnv DB_NAME "usuario_amigo"
 SetEnv DB_USER "usuario_amigo"
 SetEnv DB_PASS "uma-senha-forte"
+# 64 caracteres aleatórios (openssl rand -hex 32). Não troque nem perca depois do sorteio.
+SetEnv APP_KEY ""
 
 Options -Indexes
 DirectoryIndex index.php
@@ -124,7 +126,7 @@ O guia assume um banco vazio. Os links gerados no ambiente local apontam para o 
 ## Cuidados
 
 - Faça backup do banco pelo cPanel, principalmente depois do sorteio.
-- O `.htaccess` contém a senha do banco: não o coloque em repositórios públicos.
+- O `.htaccess` ou o `index.php` contém a senha do banco e a `APP_KEY`: não os coloque em repositórios públicos.
 - Leia a seção de privacidade do `README.md`: quem controla o servidor ainda poderia adulterar o app.
 
 ## Referências
@@ -139,7 +141,7 @@ Ele substitui os passos 2, 4 e 6; os demais continuam valendo.
 
 1. No seu computador, gere o pacote: `./deploy/hostgator/montar-zip.sh`
 2. Envie `dist/amigooculto-hostgator.zip` para a pasta do subdomínio e extraia ali.
-3. Edite o `index.php` da raiz com o endereço do site e os dados do banco.
+3. Edite o `index.php` da raiz com o endereço do site, os dados do banco e a `APP_KEY`.
 4. Ative "Mostrar arquivos ocultos" e confira se o `.htaccess` foi extraído.
 5. Selecione o PHP 8.3 no cPanel. Se já existia um `.htaccess` com linhas geradas pelo cPanel
    (`AddHandler ... ea-php`), mantenha essas linhas no arquivo novo.
@@ -166,7 +168,11 @@ Depois de preencher a senha no `index.php` do servidor, não o sobrescreva ao en
    - se a raiz do subdomínio é `amigooculto/public`: extraia em `amigooculto/` (a pasta `assets/` solta pode ser apagada).
 4. O pacote não altera o `index.php` da raiz nem o `.htaccess` da raiz do método alternativo.
    No método com raiz em `public/`, confira se o `public/.htaccess` continua lá (o pacote não o contém).
-5. Não é preciso mudar o banco de dados.
+5. Se o banco é anterior ao reset de senha sem refazer o sorteio:
+   - **antes** de extrair o pacote, rode `db/migrations/001-recuperacao.sql` no phpMyAdmin (aba SQL), uma única vez;
+   - acrescente a `APP_KEY` no `index.php` da raiz (`'APP_KEY' => '...',` dentro de `$config`) ou no
+     `public/.htaccess` (`SetEnv APP_KEY "..."`). Gere com `openssl rand -hex 32` e guarde uma cópia.
+   - Se já havia um sorteio, cada pessoa precisa entrar com a senha uma vez para poder ser resetada depois.
 6. Abra o site e confira a entrada (e-mail e senha) pela página inicial e o `/admin`.
 
 7. **Apague o `.zip` do servidor** depois de extrair: um pacote esquecido na pasta pode ser baixado por qualquer pessoa.

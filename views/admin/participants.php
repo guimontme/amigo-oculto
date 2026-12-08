@@ -67,7 +67,7 @@
       <form method="post" action="/admin/participantes/<?= (int) $p['id'] ?>/resetar" class="inline">
         <?= csrf_field() ?>
         <label class="check"><input type="checkbox" name="confirm" value="1"> confirmo</label>
-        <button class="btn small ghost">Resetar acesso (esqueceu a senha)</button>
+        <button class="btn small ghost">Resetar senha (esqueceu)</button>
       </form>
       <?php if (!$event['drawn_at']): ?>
       <form method="post" action="/admin/participantes/<?= (int) $p['id'] ?>/remover" class="inline">

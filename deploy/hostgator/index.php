@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 $config = [
     'APP_URL' => 'https://amigooculto.seudominio.com.br',
+    // 64 caracteres aleatórios (openssl rand -hex 32). Não troque nem perca depois do sorteio.
+    'APP_KEY' => '',
     'DB_HOST' => 'localhost',
     'DB_NAME' => 'usuario_amigo',
     'DB_USER' => 'usuario_amigo',
